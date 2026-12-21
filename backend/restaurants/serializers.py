@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Restaurant
+from .models import Restaurant, Dish
 
 
 class SearchParams(serializers.Serializer):
@@ -14,3 +14,11 @@ class RestaurantSerializer(serializers.ModelSerializer):
     class Meta:
         model = Restaurant
         fields = ['id', 'name', 'city', 'cuisine', 'is_open', 'price_band', 'rating']    
+
+
+
+class DishSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Dish
+        fields = [ "id", "name", "veg_type", "jain_friendly",
+            "spice_level", "allergens", "price", "rating",]        
