@@ -7,6 +7,8 @@ from .services import search_restaurants
 from django.shortcuts import get_object_or_404
 from .models import Restaurant
 
+from .utils import is_open_now
+
 
 @api_view(['GET'])
 def restaurant_list(request):
@@ -19,6 +21,7 @@ def restaurant_list(request):
 @api_view(['GET'])
 def restaurant_menu(request, restaurant_id):
     restaurant = get_object_or_404(Restaurant, id=restaurant_id)
+    restaurant.open_now = is_open_now(restaurant)
     dishes = restaurant.dishes.all().order_by('id')
     return Response({"restaurant": RestaurantSerializer(restaurant).data, "dishes": DishSerializer(dishes, many=True).data })
 
