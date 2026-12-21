@@ -17,8 +17,10 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 from accounts.views import hello_world
+from restaurants.views import restaurant_list
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('hello/', hello_world, name='hello_world'),
+    path('restaurants/', restaurant_list, name='restaurant_list')
 ]
