@@ -20,6 +20,8 @@ from django.urls import path
 from accounts.views import health, signup, login, me, eval_token
 from restaurants.views import restaurant_list, restaurant_menu
 
+from orders.views import cart, cart_add
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health", health),
@@ -29,4 +31,6 @@ urlpatterns = [
     path("api/auth/login", login),
     path("api/me", me),
     path("api/eval/token", eval_token),
+    path("api/cart", cart),
+    path("api/cart/items", cart_add),
 ]

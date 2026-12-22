@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'accounts',
     'restaurants',
     'rest_framework.authtoken',
+    'orders'
 ]
 
 MIDDLEWARE = [
