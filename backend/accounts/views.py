@@ -56,7 +56,7 @@ def me(request):
 def eval_token(request):
     serializer = ProfileSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    user = User.objects.create_user(
-        username=f"eval_{uuid.uuid4().hex[:12]}", **serializer.validated_data
-    )
-    return Response({"token": token_for(user)})
+    data = dict(serializer.validated_data)
+    if not data.get("address"):
+        data["address"] = f"Eval test address, {data.get('city') or 'India'}"
+    user = User.objects.create_user(username=f"eval_{uuid.uuid4().hex[:12]}", **data)
