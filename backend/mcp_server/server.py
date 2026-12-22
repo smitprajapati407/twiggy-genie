@@ -19,7 +19,11 @@ from orders.services import (
 from restaurants.models import Dish, Restaurant
 from restaurants.serializers import RestaurantSerializer
 from restaurants.services import search_restaurants as svc_search
-from restaurants.utils import CITY_CENTERS, is_open_now
+from restaurants.utils import (
+    CITY_CENTERS,
+    normalize_city,
+    is_open_now,
+)
 
 from .schemas import CartOut, MenuOut, DishOut, OrderOut, PreviewOut, RestaurantOut, SearchResults
 
@@ -68,14 +72,33 @@ async def run_as_user(ctx, fn, *args, **kwargs):
 
 # ---------- sync helpers (these touch the database) ----------
 
+
 def _search(user, city, cuisine, veg, max_price, min_rating, max_eta_minutes, limit):
-    city = city or user.city or None
-    if max_eta_minutes is not None and (city or "").lower() not in CITY_CENTERS:
-        raise RuleViolation("city_required", "max_eta_minutes needs a known city.")
-    results = svc_search(city=city, cuisine=cuisine, min_rating=min_rating, veg=veg,
-                         max_price=max_price, max_eta=max_eta_minutes)
+    # Use the requested city, or fall back to the user's profile city.
+    city = normalize_city(city or user.city)
+
+    # ETA filtering requires a supported city.
+    if max_eta_minutes is not None and city not in CITY_CENTERS:
+        raise RuleViolation(
+            "city_required",
+            "Please provide a supported delivery city to calculate ETA."
+        )
+
+    results = svc_search(
+        city=city,
+        cuisine=cuisine,
+        min_rating=min_rating,
+        veg=veg,
+        max_price=max_price,
+        max_eta=max_eta_minutes,
+    )
+
     rows = RestaurantSerializer(results[:limit], many=True).data
-    return SearchResults(count=len(results), restaurants=[RestaurantOut(**r) for r in rows])
+
+    return SearchResults(
+        count=len(results),
+        restaurants=[RestaurantOut(**r) for r in rows],
+    )
 
 
 def _menu(user, restaurant_id, max_price, min_spice, only_allowed):
