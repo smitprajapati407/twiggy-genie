@@ -11,6 +11,15 @@ import os
 
 from django.core.asgi import get_asgi_application
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
-application = get_asgi_application()
+django_app = get_asgi_application()          # must run first: it loads Django
+
+from django.conf import settings                                     # noqa: E402
+from django.contrib.staticfiles.handlers import ASGIStaticFilesHandler  # noqa: E402
+from mcp_server.asgi import build_application                        # noqa: E402
+
+if settings.DEBUG:
+    django_app = ASGIStaticFilesHandler(django_app)   # admin CSS while developing
+
+application = build_application(django_app)
