@@ -133,3 +133,5 @@ REST_FRAMEWORK = {
         'accounts.authentication.BearerTokenAuthentication',
     ],
 }
+
+SIMULATOR_SPEED = float(os.environ.get("SIMULATOR_SPEED", 1.0))  # Default speed
