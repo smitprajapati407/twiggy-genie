@@ -34,6 +34,26 @@ export const saveProfile = (token, changes) =>
   request("/api/me", { token, method: "PATCH", body: changes });
 export const getCart = (token) => request("/api/cart", { token });
 export const clearCart = (token) => request("/api/cart", { token, method: "DELETE" });
+export const getRestaurants = (params = {}) => {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== "" && v !== null && v !== undefined && v !== false) {
+      qs.set(k, String(v));
+    }
+  });
+  const query = qs.toString();
+  return request(`/api/restaurants${query ? `?${query}` : ""}`);
+};
+
+export const getRestaurantMenu = (restaurantId) =>
+  request(`/api/restaurants/${restaurantId}/menu`);
+
+export const addCartItem = (token, dishId, quantity = 1) =>
+  request("/api/cart/items", {
+    token,
+    method: "POST",
+    body: { dish_id: dishId, quantity },
+  });
 export const getOrders = (token) => request("/api/orders", { token });
 export const cancelOrder = (token, id) =>
   request(`/api/orders/${id}/cancel`, { token, method: "POST" });

@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import AuthScreen from "./AuthScreen";
 import ProfileModal from "./ProfileModal";
 import SidePanel from "./SidePanel";
+import ExploreView from "./ExploreView";
 import { getCart, getProfile, resetChat, streamChat } from "./api";
 import "./App.css";
 
@@ -29,7 +30,6 @@ const TOOL_LABELS = {
   track_order: "Tracking your order",
   cancel_order: "Cancelling your order",
 };
-
 
 function PreviewCard({ data, canAnswer, onYes, onChange }) {
   return (
@@ -63,7 +63,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [cart, setCart] = useState(null);
   const [tab, setTab] = useState("cart");
-  const [panelOpen, setPanelOpen] = useState(false);      // used on small screens
+  const [view, setView] = useState("genie"); // "genie" or "explore"
+  const [panelOpen, setPanelOpen] = useState(false);
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
   const [listening, setListening] = useState(false);
@@ -97,7 +98,6 @@ export default function App() {
       audio.onended = () => URL.revokeObjectURL(url);
       await audio.play();
     } catch {
-      // Silent browser fallback if /api/tts is unavailable
       if ("speechSynthesis" in window) {
         const u = new SpeechSynthesisUtterance(clean);
         u.lang = "en-IN";
@@ -105,7 +105,7 @@ export default function App() {
       }
     }
   };
-  
+
   const toggleMic = () => {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
@@ -118,7 +118,7 @@ export default function App() {
       return;
     }
     const rec = new SpeechRec();
-    rec.lang = "en-IN"; // handles English + Hinglish naturally
+    rec.lang = "en-IN";
     rec.interimResults = true;
     rec.continuous = false;
     rec.onresult = (event) => {
@@ -136,8 +136,6 @@ export default function App() {
     rec.start();
   };
 
-
-
   const logout = () => {
     localStorage.removeItem("token");
     setToken(null); setProfile(null); setMessages([]); setCart(null);
@@ -150,7 +148,6 @@ export default function App() {
 
   const refreshCart = () => getCart(token).then(setCart).catch(() => {});
 
-  // Load the profile and cart whenever we get a token.
   useEffect(() => {
     if (!token) return;
     getProfile(token)
@@ -176,7 +173,8 @@ export default function App() {
         const clean = (event.text || "That step didn't go through")
           .replace(/^[a-z_]+:\s*/i, "");
         addMessage({ sender: "tool", text: clean, failed: true });
-      }                                  // the cart panel stays live
+      }
+      refreshCart();
     } else if (event.type === "preview") {
       addMessage({ sender: "preview", data: event.data });
     } else if (event.type === "assistant" || event.type === "error") {
@@ -210,15 +208,15 @@ export default function App() {
   const profileSaved = async (updated) => {
     setProfile(updated);
     setEditing(false);
-    await newChat();                    // Genie must forget the old city and diet
+    await newChat();
   };
-const displayName = profile?.username?.startsWith("eval_") ? "there" : (profile?.username || "there");
+
+  const displayName = profile?.username?.startsWith("eval_") ? "there" : (profile?.username || "there");
   const addressLabel = !profile?.city
     ? "Set your address"
     : profile.address?.toLowerCase().includes(profile.city.toLowerCase())
       ? profile.address
       : `${profile.address}, ${profile.city}`;
-
 
   const lastUserAt = messages.findLastIndex((m) => m.sender === "user");
   const lastPreviewAt = messages.findLastIndex((m) => m.sender === "preview");
@@ -232,6 +230,14 @@ const displayName = profile?.username?.startsWith("eval_") ? "there" : (profile?
           <MapPin size={15} />
           <span>{addressLabel}</span>
         </button>
+        <div className="mode-switch">
+          <button className={view === "genie" ? "on" : ""} onClick={() => setView("genie")}>
+            Genie
+          </button>
+          <button className={view === "explore" ? "on" : ""} onClick={() => setView("explore")}>
+            Explore
+          </button>
+        </div>
         <div className="top-right">
           <button className="pill" onClick={newChat} disabled={busy}><Plus size={15} /> <span>New chat</span></button>
           <button className="pill cart-toggle" onClick={() => setPanelOpen(true)}>
@@ -245,95 +251,105 @@ const displayName = profile?.username?.startsWith("eval_") ? "there" : (profile?
       </header>
 
       <div className="body">
-        <main className="chat">
-          <div className="scroll">
-            {messages.length === 0 ? (
-              <div className="welcome">
-                <div className="genie-orb">T</div>
-                <h1>Hi {displayName}, <em>what are you craving?</em></h1>
-                <p>Ask in your own words. I check your diet and allergies before anything reaches your cart.</p>
-                <div className="suggestions">
-                  {SUGGESTIONS.map(([emoji, title, prompt]) => (
-                    <button key={title} onClick={() => sendMessage(prompt)}>
-                      <span>{emoji}</span><strong>{title}</strong><small>{prompt}</small>
-                    </button>
-                  ))}
+        {view === "explore" ? (
+          <ExploreView token={token} profile={profile} onCartUpdate={setCart} />
+        ) : (
+          <main className="chat">
+            <div className="scroll">
+              {messages.length === 0 ? (
+                <div className="welcome">
+                  <div className="genie-orb">T</div>
+                  <h1>Hi {displayName}, <em>what are you craving?</em></h1>
+                  <p>Ask in your own words. I check your diet and allergies before anything reaches your cart.</p>
+                  <div className="suggestions">
+                    {SUGGESTIONS.map(([emoji, title, prompt]) => (
+                      <button key={title} onClick={() => sendMessage(prompt)}>
+                        <span>{emoji}</span><strong>{title}</strong><small>{prompt}</small>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div className="messages">
-                {messages.map((m, i) => {
-                  if (m.sender === "tool") {
+              ) : (
+                <div className="messages">
+                  {messages.map((m, i) => {
+                    if (m.sender === "tool") {
+                      return (
+                        <div className={`trace ${m.failed ? "failed" : ""}`} key={m.id}>
+                          {!m.failed && <Check size={12} />} {m.text}
+                        </div>
+                      );
+                    }
+                    if (m.sender === "preview") {
+                      return (
+                        <PreviewCard key={m.id} data={m.data}
+                          canAnswer={!busy && i === lastPreviewAt && i > lastUserAt}
+                          onYes={() => sendMessage("yes")}
+                          onChange={() => inputRef.current.focus()} />
+                      );
+                    }
                     return (
-                      <div className={`trace ${m.failed ? "failed" : ""}`} key={m.id}>
-                        {!m.failed && <Check size={12} />} {m.text}
+                      <div className={`bubble-row ${m.sender}`} key={m.id}>
+                        {m.sender === "genie" && <div className="mini">🧞</div>}
+                        <div className="bubble">
+                          {m.sender === "genie"
+                            ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.text}</ReactMarkdown>
+                            : m.text}
+                        </div>
                       </div>
                     );
-                  }
-                  if (m.sender === "preview") {
-                    return (
-                      <PreviewCard key={m.id} data={m.data}
-                        canAnswer={!busy && i === lastPreviewAt && i > lastUserAt}
-                        onYes={() => sendMessage("yes")}
-                        onChange={() => inputRef.current.focus()} />
-                    );
-                  }
-                  return (
-                    <div className={`bubble-row ${m.sender}`} key={m.id}>
-                      {m.sender === "genie" && <div className="mini">🧞</div>}
-                      <div className="bubble">
-                        {m.sender === "genie"
-                          ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.text}</ReactMarkdown>
-                          : m.text}
-                      </div>
-                    </div>
-                  );
-                })}
-                {busy && <div className="typing"><i /><i /><i /></div>}
-                <div ref={bottomRef} />
-              </div>
-            )}
-          </div>
+                  })}
+                  {busy && <div className="typing"><i /><i /><i /></div>}
+                  <div ref={bottomRef} />
+                </div>
+              )}
+            </div>
 
-          <form className="composer" onSubmit={(e) => { e.preventDefault(); sendMessage(); }}>
-            <button
-              type="button"
-              className={`composer-icon ${listening ? "listening" : ""}`}
-              onClick={toggleMic}
-              title={listening ? "Stop listening" : "Speak in English or Hinglish"}
-              aria-label="Voice input"
-            >
-              {listening ? <MicOff size={18} /> : <Mic size={18} />}
-            </button>
-            <input
-              ref={inputRef}
-              value={input}
-              aria-label="Message Genie"
-              placeholder={listening ? "Listening..." : "Ask in English or Hinglish — e.g. kuch teekha under ₹300"}
-              onChange={(e) => setInput(e.target.value)}
-            />
-            <button
-              type="button"
-              className={`composer-icon ${voiceOn ? "voice-on" : ""}`}
-              onClick={() => {
-                if (voiceOn) window.speechSynthesis?.cancel();
-                setVoiceOn((v) => !v);
-              }}
-              title={voiceOn ? "Mute Genie voice" : "Read replies aloud"}
-              aria-label="Toggle voice replies"
-            >
-              {voiceOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
-            </button>
-            <button type="submit" disabled={!input.trim() || busy} aria-label="Send message">
-              <Send size={18} />
-            </button>
-          </form>
-            
-        </main>
+            <form className="composer" onSubmit={(e) => { e.preventDefault(); sendMessage(); }}>
+              <button
+                type="button"
+                className={`composer-icon ${listening ? "listening" : ""}`}
+                onClick={toggleMic}
+                title={listening ? "Stop listening" : "Speak in English or Hinglish"}
+                aria-label="Voice input"
+              >
+                {listening ? <MicOff size={18} /> : <Mic size={18} />}
+              </button>
+              <input
+                ref={inputRef}
+                value={input}
+                aria-label="Message Genie"
+                placeholder={listening ? "Listening..." : "Ask in English or Hinglish — e.g. kuch teekha under ₹300"}
+                onChange={(e) => setInput(e.target.value)}
+              />
+              <button
+                type="button"
+                className={`composer-icon ${voiceOn ? "voice-on" : ""}`}
+                onClick={() => {
+                  if (voiceOn) {
+                    audioRef.current?.pause();
+                    window.speechSynthesis?.cancel();
+                  }
+                  setVoiceOn((v) => !v);
+                }}
+                title={voiceOn ? "Mute Genie voice" : "Read replies aloud"}
+                aria-label="Toggle voice replies"
+              >
+                {voiceOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
+              </button>
+              <button type="submit" disabled={!input.trim() || busy} aria-label="Send message">
+                <Send size={18} />
+              </button>
+            </form>
+          </main>
+        )}
 
         <SidePanel tab={tab} setTab={setTab} open={panelOpen} onClose={() => setPanelOpen(false)}
           token={token} cart={cart} budget={profile?.budget || 500} busy={busy} onChange={setCart}
-          onCheckout={() => { setPanelOpen(false); sendMessage("Preview my order"); }} />
+          onCheckout={() => {
+            setPanelOpen(false);
+            setView("genie");
+            sendMessage("Preview my order");
+          }} />
       </div>
 
       {editing && profile && (
