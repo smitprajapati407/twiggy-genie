@@ -1357,3 +1357,38 @@ input[type="range"] {
   padding: 13px 14px;
 }
 
+/* ---------- voice mic & speaker controls ---------- */
+.composer-icon {
+  width: 40px !important;
+  height: 44px !important;
+  border-radius: 11px !important;
+  background: transparent !important;
+  color: var(--ink-soft) !important;
+  box-shadow: none !important;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s;
+}
+
+.composer-icon:hover {
+  background: #f3f4f6 !important;
+  color: var(--ink) !important;
+}
+
+.composer-icon.voice-on {
+  background: var(--green-soft) !important;
+  color: var(--green) !important;
+}
+
+.composer-icon.listening {
+  background: var(--red-soft) !important;
+  color: var(--red) !important;
+  animation: mic-pulse 1s ease-in-out infinite;
+}
+
+@keyframes mic-pulse {
+  50% {
+    box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.18);
+  }
+}

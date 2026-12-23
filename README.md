@@ -5,9 +5,9 @@ AI-native food ordering platform built with Django, a remote Streamable HTTP **M
 ## What's Inside
 
 - **`backend/`** — Django 6 + DRF commerce API (120 restaurants, 3,000 dishes across Bengaluru, Mumbai, Delhi, Hyderabad, Pune, Chennai), user profiles, carts, order lifecycle simulator (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`), and server-side safety guardrails.
-- **`backend/mcp_server/`** — Authenticated Streamable HTTP MCP server mounted at `/mcp` exposing 12 typed tools.
-- **`backend/genie/`** — Genie agent loop (OpenAI-compatible LLM client defaulting to Groq), code-level guardrails, SSE endpoint (`/api/chat`), and evaluation suite.
-- **`frontend/`** — React + Vite web client with auth, food profile editor, streaming chat UI, tool-call trace, live cart, and order tracker.
+- **`backend/mcp_server/`** — Authenticated Streamable HTTP MCP server mounted at `/mcp` exposing **11 typed tools** (8 required + 3 cart-edit tools for smooth multi-turn swaps).
+- **`backend/genie/`** — Genie agent loop (OpenAI-compatible LLM client with automatic Groq multi-model fallback), code-level guardrails, SSE chat (`/api/chat`), natural Indian female TTS (`/api/tts`), and end-to-end eval suite (`eval_e2e.py`).
+- **`frontend/`** — Bright, modern React + Vite food-app UI with 2-step signup, per-city locality picker, 1-click demo account, voice input/output, Hinglish support, live cart, and labeled vertical order tracker.
 
 ## Quick Start
 
@@ -31,10 +31,11 @@ SECRET_KEY=replace-with-a-long-random-secret
 DEBUG=True
 ALLOWED_HOSTS=127.0.0.1,localhost
 SIMULATOR_SPEED=1.0
-LLM_BASE_URL=https://api.groq.com/openai/v1
+LLM_BASE_URL=[https://api.groq.com/openai/v1](https://api.groq.com/openai/v1)
 LLM_API_KEY=your-llm-api-key
-LLM_MODEL=openai/gpt-oss-120b
-MCP_URL=http://127.0.0.1:8000/mcp
+LLM_MODEL=openai/gpt-oss-20b
+LLM_FALLBACK_MODELS=openai/gpt-oss-20b,qwen/qwen3.8-27b,openai/gpt-oss-120b
+MCP_URL=[http://127.0.0.1:8000/mcp](http://127.0.0.1:8000/mcp)
 ```
 
 ### 2. Frontend
@@ -45,10 +46,12 @@ npm install
 npm run dev
 ```
 
+Open `http://localhost:5173`. Click **Try instant demo (Veg · No peanuts · Bengaluru)** to test immediately without creating an account.
+
 ## Automated Test Token Contract (`POST /api/eval/token`)
 
 ```bash
-curl -X POST http://127.0.0.1:8000/api/eval/token \
+curl -X POST [http://127.0.0.1:8000/api/eval/token](http://127.0.0.1:8000/api/eval/token) \
   -H "Content-Type: application/json" \
   -d '{
     "diet": "veg",
@@ -79,7 +82,7 @@ Supported values:
 {
   "mcpServers": {
     "twiggy": {
-      "url": "http://127.0.0.1:8000/mcp",
+      "url": "[http://127.0.0.1:8000/mcp](http://127.0.0.1:8000/mcp)",
       "headers": {
         "Authorization": "Bearer <token>"
       }
@@ -93,27 +96,60 @@ Supported values:
 | Tool | Purpose |
 |---|---|
 | `search_restaurants` | Filter by city, cuisine, veg, max price, rating, and ETA (open restaurants first) |
-| `search_dishes` | Find orderable dishes by name, restaurant, cuisine, price, spice, ETA |
 | `get_menu` | Menu with `allowed` and `blocked_reason` per dish for the signed-in user |
 | `add_to_cart` | Add dish + quantity; blocked on diet/allergen/closed restaurant/mixed restaurants |
+| `update_cart_item` | Set exact quantity for a cart item (`0` removes it) — powers multi-turn edits |
+| `remove_from_cart` | Remove a dish cleanly for swaps |
+| `clear_cart` | Empty the cart before switching restaurants |
 | `view_cart` | Current cart items and server-computed total |
 | `preview_order` | Validates cart and mints a 5-min `confirmation_id`; flags orders > ₹2,000 |
 | `place_order` | Requires valid, unexpired, unused `confirmation_id` matching live cart hash |
 | `track_order` | Current order status driven by the lifecycle simulator |
 | `cancel_order` | Allowed only while `PLACED` or `ACCEPTED` |
 
-## Evaluations (M6)
+## Bonus Features
 
-Start the server, then in a second terminal (between 10:00 and 23:00 IST, when restaurants are open):
+- **Voice Ordering (Speech In & Out):**
+  - **Speech In:** Browser Web Speech API mic button (`en-IN`) handling English and Hinglish commands.
+  - **Speech Out:** Server-side `POST /api/tts` endpoint powered by `edge-tts` (`en-IN-NeerjaExpressiveNeural`) streaming a natural Indian female voice in memory (no API key or static MP3 files needed).
+- **Hinglish Support:** Understands and replies naturally in Hinglish, including Hinglish confirmation/rejection guardrails (`"haan kar do"`, `"theek hai"`, `"bhej do"`, `"mat karo"`, `"rehne do"`).
+- **Rate-Limit Resilience:** Automatic multi-model Groq fallback on HTTP `429` plus retries on malformed `400` tool-call JSON so demos stay responsive.
+- **2-Step Onboarding & Locality Picker:** Progress-tracked signup with diet cards, per-city quick-pick localities, `"No allergies"` toggle, budget presets, and 1-click demo access.
+
+## Evaluations (M6)
 
 ```bash
 cd backend
-python -m genie.eval_intents --fresh
+python -m genie.eval_e2e --base-url [http://127.0.0.1:8000](http://127.0.0.1:8000)
 ```
 
-It runs the 40 sample intents through Genie and `/mcp`. If a rate limit stops some, run it again
-without `--fresh`. Report: `backend/genie/evaluation_reports/intents_report.md`.
+Reports are saved to `backend/genie/evaluation_reports/`.
 
-Tests: `python manage.py test`
+### Latest Evaluation Results (26 end-to-end scenarios via `/mcp`)
+
+Model: `openai/gpt-oss-120b` (Groq) · Full report: `backend/genie/evaluation_reports/eval_e2e_20261223_071246.md`
+
+| Metric | Value |
+|---|---|
+| Scenarios run | 26 |
+| Task success rate | **80.8% (21/26)** *(21/21 excluding Groq 429 rate-limit errors)* |
+| Constraint violations | **0** (diet / allergen / closed restaurant / unauthorized order) |
+| Avg tool calls / scenario | 1.19 |
+| Latency (p50 / p95) | 17.95 s / 82.68 s *(inflated by Groq 429 retry backoff)* |
+| Estimated cost | $0.00717 total ($0.000276 / scenario) |
+
+**Honest failure note:** Scenarios `E2E_22`–`E2E_26` hit 5 consecutive Groq HTTP `429` rate-limit responses and exited with `ExceptionGroup` before receiving a model reply. All 21 scenarios that reached the model passed on the first run (`discovery`, `city_alias`, `ambiguity`, `diet_trap`, `allergen_trap`, and `confirmation`). Multi-model fallback (`LLM_FALLBACK_MODELS`) was added afterward to prevent `429` failures during live demos.
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for guardrails, confirmation IDs, and ask-vs-act design.
+
+## API Overview
+
+- `GET /api/health` — liveness check
+- `POST /api/auth/signup` / `POST /api/auth/login` — user authentication
+- `GET|PATCH /api/me` — profile, diet, allergens, address, city, budget
+- `POST /api/eval/token` — automated test user + token generator
+- `GET /api/restaurants` / `GET /api/restaurants/<id>/menu` — catalog & ETA search
+- `GET|DELETE /api/cart` / `POST /api/cart/items` — cart management
+- `POST /api/orders/preview` / `GET|POST /api/orders` / `GET /api/orders/<id>` / `POST /api/orders/<id>/cancel` — orders & tracking
+- `POST /api/chat` — Genie SSE chat endpoint
+- `POST /api/tts` — natural Indian female MP3 text-to-speech (`edge-tts`)

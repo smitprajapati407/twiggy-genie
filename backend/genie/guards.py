@@ -2,12 +2,13 @@
 import re
 
 YES_WORDS = {"yes", "y", "yeah", "yep", "yup", "ok", "okay", "sure", "confirm", "confirmed",
-             "proceed", "haan", "han", "ha", "correct", "perfect"}
+             "proceed", "haan", "han", "ha", "ji", "correct", "perfect", "theek", "thik"}
 YES_PHRASES = ["go ahead", "place it", "place the order", "do it", "order it", "looks good",
-               "that's right", "thats right", "sounds good", "kar do"]
+               "that's right", "thats right", "sounds good", "kar do", "kardo", "bhej do",
+               "order kar do", "theek hai", "thik hai", "chalega", "manga do"]
 BLOCK_WORDS = {"no", "not", "dont", "don't", "cancel", "stop", "wait", "hold", "nahi", "nahin",
-               "change", "instead", "but", "add", "remove", "swap", "replace", "also", "more",
-               "less", "another", "make", "without", "except", "actually"}
+               "mat", "ruko", "rehne", "change", "instead", "but", "add", "remove", "swap",
+               "replace", "also", "more", "less", "another", "make", "without", "except", "actually"}
 
 
 def is_affirmative(text):

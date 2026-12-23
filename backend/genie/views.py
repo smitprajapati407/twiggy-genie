@@ -4,12 +4,14 @@ import json
 import logging
 
 from asgiref.sync import sync_to_async
-from django.http import JsonResponse, StreamingHttpResponse, request
+from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from mcp_server.server import db_call, user_from_authorization
 from .agent import GenieSession
+
+import edge_tts
 
 log = logging.getLogger(__name__)
 
@@ -81,3 +83,31 @@ async def chat(request):
     response["Cache-Control"] = "no-cache"
     response["X-Accel-Buffering"] = "no"      # stops proxies from holding the stream back
     return response
+
+@csrf_exempt
+@require_POST
+async def tts(request):
+    """Convert Genie reply text to natural Indian female MP3 audio (in memory)."""
+    header = request.headers.get("Authorization", "")
+    user = await sync_to_async(db_call)(user_from_authorization, header)
+    if user is None:
+        return JsonResponse({"error": "unauthorized"}, status=401)
+
+    try:
+        body = json.loads(request.body)
+        text = str(body.get("text", "")).strip()[:400]
+    except (ValueError, TypeError):
+        return JsonResponse({"error": "invalid json"}, status=400)
+
+    if not text:
+        return JsonResponse({"error": "text is required"}, status=400)
+
+    # Natural Indian female voice (use "hi-IN-SwaraNeural" for Hindi, "gu-IN-DhwaniNeural" for Gujarati)
+    voice = "en-IN-NeerjaExpressiveNeural"
+    communicate = edge_tts.Communicate(text, voice)
+    audio_chunks = []
+    async for chunk in communicate.stream():
+        if chunk["type"] == "audio":
+            audio_chunks.append(chunk["data"])
+
+    return HttpResponse(b"".join(audio_chunks), content_type="audio/mpeg")

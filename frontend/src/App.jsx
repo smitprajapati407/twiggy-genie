@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LogOut, Plus, Send, ShoppingBag, MapPin, Check } from "lucide-react";
+import { LogOut, Plus, Send, ShoppingBag, MapPin, Check, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import AuthScreen from "./AuthScreen";
@@ -66,6 +66,77 @@ export default function App() {
   const [panelOpen, setPanelOpen] = useState(false);      // used on small screens
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
+  const [listening, setListening] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(false);
+  const recognitionRef = useRef(null);
+  const audioRef = useRef(null);
+
+  const speak = async (text) => {
+    if (!voiceOn || !text) return;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    const clean = text.replace(/[*_`#|>-]/g, "").replace(/\s+/g, " ").trim().slice(0, 400);
+    if (!clean) return;
+
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ text: clean }),
+      });
+      if (!res.ok) throw new Error("tts failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => URL.revokeObjectURL(url);
+      await audio.play();
+    } catch {
+      // Silent browser fallback if /api/tts is unavailable
+      if ("speechSynthesis" in window) {
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = "en-IN";
+        window.speechSynthesis.speak(u);
+      }
+    }
+  };
+  
+  const toggleMic = () => {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      addMessage({ sender: "genie", text: "Voice input works best in Chrome or Edge." });
+      return;
+    }
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = "en-IN"; // handles English + Hinglish naturally
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = (event) => {
+      const transcript = Array.from(event.results).map((r) => r[0].transcript).join("");
+      setInput(transcript);
+      if (event.results[event.results.length - 1].isFinal && transcript.trim()) {
+        setListening(false);
+        sendMessage(transcript);
+      }
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
+  };
+
+
 
   const logout = () => {
     localStorage.removeItem("token");
@@ -110,6 +181,7 @@ export default function App() {
       addMessage({ sender: "preview", data: event.data });
     } else if (event.type === "assistant" || event.type === "error") {
       addMessage({ sender: "genie", text: event.text });
+      speak(event.text);
     }
   };
 
@@ -224,13 +296,39 @@ const displayName = profile?.username?.startsWith("eval_") ? "there" : (profile?
           </div>
 
           <form className="composer" onSubmit={(e) => { e.preventDefault(); sendMessage(); }}>
-            <input ref={inputRef} value={input} aria-label="Message Genie"
-                   placeholder="Something spicy under ₹300..."
-                   onChange={(e) => setInput(e.target.value)} />
+            <button
+              type="button"
+              className={`composer-icon ${listening ? "listening" : ""}`}
+              onClick={toggleMic}
+              title={listening ? "Stop listening" : "Speak in English or Hinglish"}
+              aria-label="Voice input"
+            >
+              {listening ? <MicOff size={18} /> : <Mic size={18} />}
+            </button>
+            <input
+              ref={inputRef}
+              value={input}
+              aria-label="Message Genie"
+              placeholder={listening ? "Listening..." : "Ask in English or Hinglish — e.g. kuch teekha under ₹300"}
+              onChange={(e) => setInput(e.target.value)}
+            />
+            <button
+              type="button"
+              className={`composer-icon ${voiceOn ? "voice-on" : ""}`}
+              onClick={() => {
+                if (voiceOn) window.speechSynthesis?.cancel();
+                setVoiceOn((v) => !v);
+              }}
+              title={voiceOn ? "Mute Genie voice" : "Read replies aloud"}
+              aria-label="Toggle voice replies"
+            >
+              {voiceOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
+            </button>
             <button type="submit" disabled={!input.trim() || busy} aria-label="Send message">
               <Send size={18} />
             </button>
           </form>
+            
         </main>
 
         <SidePanel tab={tab} setTab={setTab} open={panelOpen} onClose={() => setPanelOpen(false)}
