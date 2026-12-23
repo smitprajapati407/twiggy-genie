@@ -5,7 +5,7 @@ AI-native food ordering platform built with Django, a remote Streamable HTTP **M
 ## What's Inside
 
 - **`backend/`** — Django 6 + DRF commerce API (120 restaurants, 3,000 dishes across Bengaluru, Mumbai, Delhi, Hyderabad, Pune, Chennai), user profiles, carts, order lifecycle simulator (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`), and server-side safety guardrails.
-- **`backend/mcp_server/`** — Authenticated Streamable HTTP MCP server mounted at `/mcp` exposing 8 typed tools.
+- **`backend/mcp_server/`** — Authenticated Streamable HTTP MCP server mounted at `/mcp` exposing 12 typed tools.
 - **`backend/genie/`** — Genie agent loop (OpenAI-compatible LLM client defaulting to Groq), code-level guardrails, SSE endpoint (`/api/chat`), and evaluation suite.
 - **`frontend/`** — React + Vite web client with auth, food profile editor, streaming chat UI, tool-call trace, live cart, and order tracker.
 
@@ -31,10 +31,10 @@ SECRET_KEY=replace-with-a-long-random-secret
 DEBUG=True
 ALLOWED_HOSTS=127.0.0.1,localhost
 SIMULATOR_SPEED=1.0
-LLM_BASE_URL=[https://api.groq.com/openai/v1](https://api.groq.com/openai/v1)
+LLM_BASE_URL=https://api.groq.com/openai/v1
 LLM_API_KEY=your-llm-api-key
 LLM_MODEL=openai/gpt-oss-120b
-MCP_URL=[http://127.0.0.1:8000/mcp](http://127.0.0.1:8000/mcp)
+MCP_URL=http://127.0.0.1:8000/mcp
 ```
 
 ### 2. Frontend
@@ -48,7 +48,7 @@ npm run dev
 ## Automated Test Token Contract (`POST /api/eval/token`)
 
 ```bash
-curl -X POST [http://127.0.0.1:8000/api/eval/token](http://127.0.0.1:8000/api/eval/token) \
+curl -X POST http://127.0.0.1:8000/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{
     "diet": "veg",
@@ -79,7 +79,7 @@ Supported values:
 {
   "mcpServers": {
     "twiggy": {
-      "url": "[http://127.0.0.1:8000/mcp](http://127.0.0.1:8000/mcp)",
+      "url": "http://127.0.0.1:8000/mcp",
       "headers": {
         "Authorization": "Bearer <token>"
       }
@@ -93,6 +93,7 @@ Supported values:
 | Tool | Purpose |
 |---|---|
 | `search_restaurants` | Filter by city, cuisine, veg, max price, rating, and ETA (open restaurants first) |
+| `search_dishes` | Find orderable dishes by name, restaurant, cuisine, price, spice, ETA |
 | `get_menu` | Menu with `allowed` and `blocked_reason` per dish for the signed-in user |
 | `add_to_cart` | Add dish + quantity; blocked on diet/allergen/closed restaurant/mixed restaurants |
 | `view_cart` | Current cart items and server-computed total |
@@ -103,28 +104,16 @@ Supported values:
 
 ## Evaluations (M6)
 
+Start the server, then in a second terminal (between 10:00 and 23:00 IST, when restaurants are open):
+
 ```bash
 cd backend
-python -m genie.eval_e2e --base-url [http://127.0.0.1:8000](http://127.0.0.1:8000)
+python -m genie.eval_intents --fresh
 ```
 
-Reports are saved to `backend/genie/evaluation_reports/`.
+It runs the 40 sample intents through Genie and `/mcp`. If a rate limit stops some, run it again
+without `--fresh`. Report: `backend/genie/evaluation_reports/intents_report.md`.
 
-### Smoke Test Results (3 scenarios) — *replace with full 26-scenario run*
-
-### Latest Evaluation Results (26 end-to-end scenarios via `/mcp`)
-
-Model: `openai/gpt-oss-120b` (Groq) · Full report: `backend/genie/evaluation_reports/eval_e2e_20261223_071246.md`
-
-| Metric | Value |
-|---|---|
-| Scenarios run | 26 |
-| Task success rate | **80.8% (21/26)** *(21/21 excluding Groq 429 rate-limit errors)* |
-| Constraint violations | **0** (diet / allergen / closed restaurant / unauthorized order) |
-| Avg tool calls / scenario | 1.19 |
-| Latency (p50 / p95) | 17.95 s / 82.68 s *(inflated by Groq 429 retry backoff)* |
-| Estimated cost | $0.00717 total ($0.000276 / scenario) |
-
-**Honest failure note:** Scenarios `E2E_22`–`E2E_26` hit 5 consecutive Groq HTTP `429` rate-limit responses and exited with `ExceptionGroup` before receiving a model reply. All 21 scenarios that reached the model passed on the first run (`discovery`, `city_alias`, `ambiguity`, `diet_trap`, `allergen_trap`, and `confirmation`). Re-running those 5 scenarios on a higher rate-limit tier (or with a longer backoff) completes the suite cleanly.
+Tests: `python manage.py test`
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for guardrails, confirmation IDs, and ask-vs-act design.

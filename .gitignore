@@ -3,4 +3,6 @@ venv/
 __pycache__/
 db.sqlite3
 # Generated evaluation reports
-backend/genie/evaluation_reports/
+backend/genie/evaluation_reports/*
+!backend/genie/evaluation_reports/intents_report.md
+_backup_before_fixes/
