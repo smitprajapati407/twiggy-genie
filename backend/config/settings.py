@@ -143,5 +143,6 @@ SIMULATOR_SPEED = float(os.environ.get("SIMULATOR_SPEED", 1.0))  # Default speed
 
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.groq.com/openai/v1")
 LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
-LLM_MODEL = os.environ.get("LLM_MODEL", "openai/gpt-oss-120b")
+LLM_MODEL = os.environ.get("LLM_MODEL", "openai/gpt-oss-20b")
+LLM_FALLBACK_MODELS = os.environ.get("LLM_FALLBACK_MODELS", "openai/gpt-oss-20b,qwen/qwen3.8-27b,openai/gpt-oss-120b")
 MCP_URL = os.environ.get("MCP_URL", "http://127.0.0.1:8000/mcp")
