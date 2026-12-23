@@ -60,3 +60,4 @@ def eval_token(request):
     if not data.get("address"):
         data["address"] = f"Eval test address, {data.get('city') or 'India'}"
     user = User.objects.create_user(username=f"eval_{uuid.uuid4().hex[:12]}", **data)
+    return Response({"token": token_for(user)})

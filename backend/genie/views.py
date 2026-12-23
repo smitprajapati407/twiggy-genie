@@ -60,6 +60,14 @@ async def chat(request):
         return JsonResponse({"error": "unauthorized"}, status=401)
 
     try:
+        body = json.loads(request.body)
+    except ValueError:
+        body = None
+    if isinstance(body, dict) and body.get("reset"):      # "New chat" forgets the conversation
+        SESSIONS.pop(header.split()[1], None)
+        return JsonResponse({"ok": True})
+
+    try:
         text = str(json.loads(request.body)["message"]).strip()
     except (ValueError, KeyError, TypeError):
         return JsonResponse({"error": 'Send JSON like {"message": "hello"}'}, status=400)
