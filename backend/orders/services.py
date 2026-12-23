@@ -71,6 +71,36 @@ def clear_cart(user):
     cart.save()
     return cart
 
+@transaction.atomic
+def update_cart_item(user, dish, quantity):
+    """Set the exact quantity of a dish in the cart (0 removes it)."""
+    cart = get_cart(user)
+    item = cart.items.filter(dish=dish).first()
+    if item is None:
+        raise RuleViolation("not_in_cart", f"{dish.name} is not in your cart.")
+
+    if quantity <= 0:
+        item.delete()
+        if not cart.items.exists():
+            cart.restaurant = None
+            cart.save()
+        return cart
+
+    if quantity > MAX_QTY:
+        raise RuleViolation("too_many", f"At most {MAX_QTY} of one dish per order.")
+
+    check_dish_for_user(user, dish)
+    item.quantity = quantity
+    item.save()
+    return cart
+
+
+@transaction.atomic
+def remove_from_cart(user, dish):
+    """Remove a dish completely from the user's cart."""
+    return update_cart_item(user, dish, 0)
+
+
 
 def cart_summary(cart):
     lines = [

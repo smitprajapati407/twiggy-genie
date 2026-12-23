@@ -22,7 +22,7 @@ async def chat_completion(messages, tools):
                 messages=messages,
                 tools=tools,
                 tool_choice="auto",
-                temperature=0.2,
+                temperature=0.45,
             )
             return response.choices[0].message
         except APIStatusError as e:

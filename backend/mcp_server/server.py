@@ -13,8 +13,9 @@ from mcp.server.mcpserver.exceptions import ToolError
 from orders.rules import RuleViolation, check_dish_for_user
 from orders.services import (
     add_to_cart as svc_add_to_cart, cancel_order as svc_cancel_order, cart_summary,
-    get_cart, get_order, order_summary, place_order as svc_place_order,
-    preview_order as svc_preview_order,
+    clear_cart as svc_clear_cart, get_cart, get_order, order_summary,
+    place_order as svc_place_order, preview_order as svc_preview_order,
+    remove_from_cart as svc_remove_from_cart, update_cart_item as svc_update_cart_item,
 )
 from restaurants.models import Dish, Restaurant
 from restaurants.serializers import RestaurantSerializer
@@ -135,6 +136,23 @@ def _add_to_cart(user, dish_id, quantity):
         raise RuleViolation("dish_not_found", f"No dish with id {dish_id}.")
     return CartOut(**cart_summary(svc_add_to_cart(user, dish, quantity)))
 
+def _update_cart_item(user, dish_id, quantity):
+    dish = Dish.objects.select_related("restaurant").filter(id=dish_id).first()
+    if dish is None:
+        raise RuleViolation("dish_not_found", f"No dish with id {dish_id}.")
+    return CartOut(**cart_summary(svc_update_cart_item(user, dish, quantity)))
+
+
+def _remove_from_cart(user, dish_id):
+    dish = Dish.objects.select_related("restaurant").filter(id=dish_id).first()
+    if dish is None:
+        raise RuleViolation("dish_not_found", f"No dish with id {dish_id}.")
+    return CartOut(**cart_summary(svc_remove_from_cart(user, dish)))
+
+
+def _clear_cart(user):
+    return CartOut(**cart_summary(svc_clear_cart(user)))
+
 
 def _view_cart(user):
     return CartOut(**cart_summary(get_cart(user)))
@@ -194,6 +212,30 @@ async def add_to_cart(
     """Add a dish to the cart. Refused if it breaks the user's diet or allergens, the restaurant is closed,
     or the cart already holds another restaurant's dishes."""
     return await run_as_user(ctx, _add_to_cart, dish_id, quantity)
+
+@mcp.tool()
+async def update_cart_item(
+    ctx: Context,
+    dish_id: Annotated[str, Field(description="e.g. 'D0001'")],
+    quantity: Annotated[int, Field(ge=0, le=20, description="Exact new quantity (0 removes the dish).")],
+) -> CartOut:
+    """Set the exact quantity of a dish already in the cart. Pass 0 to remove it."""
+    return await run_as_user(ctx, _update_cart_item, dish_id, quantity)
+
+
+@mcp.tool()
+async def remove_from_cart(
+    ctx: Context,
+    dish_id: Annotated[str, Field(description="e.g. 'D0001'")],
+) -> CartOut:
+    """Remove a dish from the cart so the user can swap it for something else."""
+    return await run_as_user(ctx, _remove_from_cart, dish_id)
+
+
+@mcp.tool()
+async def clear_cart(ctx: Context) -> CartOut:
+    """Empty the user's cart (useful before switching to a different restaurant)."""
+    return await run_as_user(ctx, _clear_cart)
 
 
 @mcp.tool()

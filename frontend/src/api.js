@@ -27,6 +27,8 @@ async function request(path, { token, method = "GET", body } = {}) {
 export const login = (username, password) =>
   request("/api/auth/login", { method: "POST", body: { username, password } });
 export const signup = (details) => request("/api/auth/signup", { method: "POST", body: details });
+export const createDemoToken = (profile) =>
+  request("/api/eval/token", { method: "POST", body: profile });
 export const getProfile = (token) => request("/api/me", { token });
 export const saveProfile = (token, changes) =>
   request("/api/me", { token, method: "PATCH", body: changes });

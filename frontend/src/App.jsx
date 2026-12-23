@@ -20,12 +20,16 @@ const TOOL_LABELS = {
   search_restaurants: "Searching restaurants",
   get_menu: "Reading the menu",
   add_to_cart: "Adding to your cart",
+  update_cart_item: "Updating quantity",
+  remove_from_cart: "Removing from cart",
+  clear_cart: "Clearing your cart",
   view_cart: "Checking your cart",
   preview_order: "Preparing your order preview",
   place_order: "Placing your order",
   track_order: "Tracking your order",
   cancel_order: "Cancelling your order",
 };
+
 
 function PreviewCard({ data, canAnswer, onYes, onChange }) {
   return (
@@ -97,8 +101,11 @@ export default function App() {
     if (event.type === "tool_call") {
       addMessage({ sender: "tool", text: TOOL_LABELS[event.name] || "Working" });
     } else if (event.type === "tool_result") {
-      if (!event.ok) addMessage({ sender: "tool", text: "That step didn't go through", failed: true });
-      refreshCart();                                   // the cart panel stays live
+      if (!event.ok) {
+        const clean = (event.text || "That step didn't go through")
+          .replace(/^[a-z_]+:\s*/i, "");
+        addMessage({ sender: "tool", text: clean, failed: true });
+      }                                  // the cart panel stays live
     } else if (event.type === "preview") {
       addMessage({ sender: "preview", data: event.data });
     } else if (event.type === "assistant" || event.type === "error") {
@@ -133,6 +140,13 @@ export default function App() {
     setEditing(false);
     await newChat();                    // Genie must forget the old city and diet
   };
+const displayName = profile?.username?.startsWith("eval_") ? "there" : (profile?.username || "there");
+  const addressLabel = !profile?.city
+    ? "Set your address"
+    : profile.address?.toLowerCase().includes(profile.city.toLowerCase())
+      ? profile.address
+      : `${profile.address}, ${profile.city}`;
+
 
   const lastUserAt = messages.findLastIndex((m) => m.sender === "user");
   const lastPreviewAt = messages.findLastIndex((m) => m.sender === "preview");
@@ -141,10 +155,10 @@ export default function App() {
   return (
     <div className="shell">
       <header className="top">
-        <div className="logo"><span className="logo-mark">🧞</span> twiggy<b>genie</b></div>
+        <div className="logo"><span className="logo-mark">T</span> twiggy<b>genie</b></div>
         <button className="pill address" onClick={() => setEditing(true)}>
           <MapPin size={15} />
-          <span>{profile?.city ? `${profile.address}, ${profile.city}` : "Set your address"}</span>
+          <span>{addressLabel}</span>
         </button>
         <div className="top-right">
           <button className="pill" onClick={newChat} disabled={busy}><Plus size={15} /> <span>New chat</span></button>
@@ -152,7 +166,7 @@ export default function App() {
             <ShoppingBag size={15} /> {count}
           </button>
           <button className="avatar" onClick={() => setEditing(true)} title="Edit profile">
-            {profile?.username?.[0]?.toUpperCase()}
+            {profile?.username?.startsWith("eval_") ? "G" : profile?.username?.[0]?.toUpperCase()}
           </button>
           <button className="icon" onClick={logout} aria-label="Log out"><LogOut size={18} /></button>
         </div>
@@ -163,8 +177,8 @@ export default function App() {
           <div className="scroll">
             {messages.length === 0 ? (
               <div className="welcome">
-                <div className="genie-orb">🧞</div>
-                <h1>Hi {profile?.username}, <em>what are you craving?</em></h1>
+                <div className="genie-orb">T</div>
+                <h1>Hi {displayName}, <em>what are you craving?</em></h1>
                 <p>Ask in your own words. I check your diet and allergies before anything reaches your cart.</p>
                 <div className="suggestions">
                   {SUGGESTIONS.map(([emoji, title, prompt]) => (

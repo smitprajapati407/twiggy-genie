@@ -4,7 +4,7 @@ import json
 import logging
 
 from asgiref.sync import sync_to_async
-from django.http import JsonResponse, StreamingHttpResponse
+from django.http import JsonResponse, StreamingHttpResponse, request
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -61,16 +61,17 @@ async def chat(request):
 
     try:
         body = json.loads(request.body)
-    except ValueError:
-        body = None
-    if isinstance(body, dict) and body.get("reset"):      # "New chat" forgets the conversation
+    except (ValueError, TypeError):
+        return JsonResponse({"error": 'Send JSON like {"message": "hello"}'}, status=400)
+
+    if not isinstance(body, dict):
+        return JsonResponse({"error": 'Send JSON like {"message": "hello"}'}, status=400)
+
+    if body.get("reset"):      # "New chat" forgets the conversation
         SESSIONS.pop(header.split()[1], None)
         return JsonResponse({"ok": True})
 
-    try:
-        text = str(json.loads(request.body)["message"]).strip()
-    except (ValueError, KeyError, TypeError):
-        return JsonResponse({"error": 'Send JSON like {"message": "hello"}'}, status=400)
+    text = str(body.get("message", "")).strip()
     if not text or len(text) > 1000:
         return JsonResponse({"error": "message must be 1 to 1000 characters"}, status=400)
 
