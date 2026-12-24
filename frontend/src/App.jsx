@@ -6,14 +6,14 @@ import AuthScreen from "./AuthScreen";
 import ProfileModal from "./ProfileModal";
 import SidePanel from "./SidePanel";
 import ExploreView from "./ExploreView";
-import { getCart, getProfile, resetChat, streamChat } from "./api";
+import { API_BASE, getCart, getProfile, resetChat, streamChat } from "./api";
 import "./App.css";
 
 const SUGGESTIONS = [
   ["🌶️", "Spicy and quick", "Order something spicy under 300 that arrives in 30 minutes"],
-  ["🥗", "Light and healthy", "Suggest something light and healthy"],
-  ["🍛", "Biryani night", "I want a good biryani"],
-  ["🍨", "Sweet craving", "Show me some desserts under 250"],
+  ["🍛", "Biryani night", "Show me top-rated biryani under 400"],
+  ["🥗", "Healthy & light", "Suggest something healthy and light under 300"],
+  ["⚡", "Fastest right now", "Pick the fastest dish under 250 from a top-rated open restaurant and preview my order"],
 ];
 
 // What the user sees while Genie works (instead of tool names and JSON).
@@ -82,7 +82,7 @@ export default function App() {
     if (!clean) return;
 
     try {
-      const res = await fetch("/api/tts", {
+      const res = await fetch(`${API_BASE}/api/tts`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

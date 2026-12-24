@@ -1,5 +1,7 @@
 // Every call to the Django backend lives in this file.
 
+export const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
 // Turns Django's error replies into one readable sentence.
 function readError(data) {
   if (!data) return "Something went wrong";
@@ -14,7 +16,7 @@ async function request(path, { token, method = "GET", body } = {}) {
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body) headers["Content-Type"] = "application/json";
 
-  const response = await fetch(path, { method, headers, body: body && JSON.stringify(body) });
+  const response = await fetch(`${API_BASE}${path}`, { method, headers, body: body && JSON.stringify(body) });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const error = new Error(readError(data));
@@ -62,7 +64,7 @@ export const resetChat = (token) =>
 
 // Sends one message and calls onEvent(event) each time Django streams something.
 export async function streamChat(token, message, onEvent) {
-  const response = await fetch("/api/chat", {
+  const response = await fetch(`${API_BASE}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify({ message }),

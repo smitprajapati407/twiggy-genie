@@ -138,7 +138,7 @@ Model: `openai/gpt-oss-120b` (Groq) · Full report: `backend/genie/evaluation_re
 | Latency (p50 / p95) | 17.95 s / 82.68 s *(inflated by Groq 429 retry backoff)* |
 | Estimated cost | $0.00717 total ($0.000276 / scenario) |
 
-**Honest failure note:** Scenarios `E2E_22`–`E2E_26` hit 5 consecutive Groq HTTP `429` rate-limit responses and exited with `ExceptionGroup` before receiving a model reply. All 21 scenarios that reached the model passed on the first run (`discovery`, `city_alias`, `ambiguity`, `diet_trap`, `allergen_trap`, and `confirmation`). Multi-model fallback (`LLM_FALLBACK_MODELS`) was added afterward to prevent `429` failures during live demos.
+** failure note:** Scenarios `E2E_22`–`E2E_26` hit 5 consecutive Groq HTTP `429` rate-limit responses and exited with `ExceptionGroup` before receiving a model reply. All 21 scenarios that reached the model passed on the first run (`discovery`, `city_alias`, `ambiguity`, `diet_trap`, `allergen_trap`, and `confirmation`). Multi-model fallback (`LLM_FALLBACK_MODELS`) was added afterward to prevent `429` failures during live demos.
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for guardrails, confirmation IDs, and ask-vs-act design.
 
