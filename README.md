@@ -116,7 +116,7 @@ Supported values:
 - **Rate-Limit Resilience:** Automatic multi-model Groq fallback on HTTP `429` plus retries on malformed `400` tool-call JSON so demos stay responsive.
 - **2-Step Onboarding & Locality Picker:** Progress-tracked signup with diet cards, per-city quick-pick localities, `"No allergies"` toggle, budget presets, and 1-click demo access.
 
-## Evaluations (M6)
+## Evaluations 
 
 ```bash
 cd backend
