@@ -1,9 +1,8 @@
 
 ## Live Demo
 
-- **Web App (Frontend):** https://twiggy-genie-bice-two.vercel.app
-- **Backend API:** https://twiggy-genie-production-51b33808.up.railway.app
-- **MCP Server Endpoint:** https://twiggy-genie-production-51b33808.up.railway.app/mcp
+- **Web App :** https://twiggy-genie-bice-two.vercel.app
+
 
   # Twiggy Genie
 
