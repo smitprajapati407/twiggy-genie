@@ -1,4 +1,10 @@
-# Twiggy Genie
+
+## Live Demo
+
+- **Web App :** https://twiggy-genie-bice-two.vercel.app
+
+
+  # Twiggy Genie
 
 AI-native food ordering platform built with Django, a remote Streamable HTTP **MCP server**, and **Genie**, a React chat agent that orders safely on top of the exact same MCP tools.
 
